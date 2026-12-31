@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, z. B. v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test
+        run: dotnet test src/BmsWache.sln -c Release
+
+      - name: Publish self-contained single-file EXE
+        run: >
+          dotnet publish src/BmsWache.App/BmsWache.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -o publish
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash publish/BmsWache.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  BmsWache.exe" | Set-Content -Encoding ascii publish/SHA256SUMS.txt
+          Write-Host "SHA256: $hash"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: publish/BmsWache.exe
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        shell: pwsh
+        run: >
+          gh release create $env:TAG
+          publish/BmsWache.exe publish/SHA256SUMS.txt
+          --repo ${{ github.repository }}
+          --title "BMS Wache $env:TAG"
+          --notes "Self-contained Windows-Build (win-x64, .NET 8 eingebettet). Von GitHub Actions aus dem Quellcode dieses Tags gebaut - nicht lokal. Pruefen: 'gh attestation verify BmsWache.exe --repo ${{ github.repository }}' und die SHA-256 in SHA256SUMS.txt vergleichen."

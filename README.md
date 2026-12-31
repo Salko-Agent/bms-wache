@@ -81,6 +81,22 @@ dotnet build -c Release
 dotnet test -c Release
 ```
 
+## Verify the download
+
+The EXE under **Releases** is not built on my machine — GitHub Actions builds it
+straight from this repository's source, so you don't have to take my word that it
+matches the code. Check it any of these ways:
+
+- **Provenance attestation** (strongest), confirms GitHub built this exact file from
+  this repo in the public workflow run:
+  ```bash
+  gh attestation verify BmsWache.exe --repo Salko-Agent/bms-wache
+  ```
+- **Checksum**: compare the SHA-256 of your download against `SHA256SUMS.txt` on the
+  release.
+- **The build is public**: see the run under [Actions](../../actions) and the workflow
+  in [.github/workflows/release.yml](.github/workflows/release.yml).
+
 ## How it works, briefly
 
 C# / .NET 8, plain Windows facilities, **no kernel driver**. The trick: a file-system
