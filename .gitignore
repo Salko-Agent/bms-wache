@@ -1,0 +1,22 @@
+## Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+## IDE / tooling
+.vs/
+.vscode/
+*.user
+*.suo
+*.userprefs
+
+## Test / runtime
+TestResults/
+*.trx
+
+## OS
+Thumbs.db
+desktop.ini

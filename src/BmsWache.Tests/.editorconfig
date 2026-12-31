@@ -1,0 +1,4 @@
+[*.cs]
+
+# Test methods follow Method_Scenario_Expectation, which CA1707 flags by design.
+dotnet_diagnostic.CA1707.severity = none
