@@ -1,0 +1,21 @@
+name: Windows tests
+on:
+  push:
+    branches: ['main', 'fix/**']
+    paths: ['src/**', '.github/workflows/test.yml']
+  pull_request:
+    paths: ['src/**', '.github/workflows/test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.417'
+      - run: dotnet test src/BmsWache.sln -c Release --logger "console;verbosity=normal"

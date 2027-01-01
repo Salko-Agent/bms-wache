@@ -2,90 +2,121 @@ using BmsWache.Core.Audit;
 
 namespace BmsWache.Core.Decoys;
 
-public sealed record DecoyPlacement(string Path, bool Created, bool Audited, string? Note);
+public sealed record DecoyPlacement(string Path, bool Created, bool Audited, string? Note, bool Managed);
 
 public static class DecoyInstaller
 {
-    public static IReadOnlyList<DecoyPlacement> Install(IReadOnlyList<DecoyApp> apps)
+    internal static bool IsEligible(DecoyApp app) =>
+        app.PlaceWhenInstalled == app.InstallMarkers.Any(marker => Directory.Exists(marker) || File.Exists(marker));
+
+    public static IReadOnlyList<DecoyPlacement> Install(IReadOnlyList<DecoyApp> apps, DecoyStore store)
     {
+        ArgumentNullException.ThrowIfNull(apps);
+        ArgumentNullException.ThrowIfNull(store);
+        DecoyManifest state = store.Read();
+        var owned = state.Files.ToDictionary(entry => entry.Path, StringComparer.OrdinalIgnoreCase);
         var placements = new List<DecoyPlacement>();
-
-        foreach (DecoyApp app in apps)
+        foreach (DecoyApp app in apps.Where(IsEligible))
         {
-            bool installed = IsInstalled(app);
-
-            if (app.PlaceWhenInstalled && !installed)
-            {
-                placements.Add(new DecoyPlacement(app.Name, Created: false, Audited: false,
-                    "App ist nicht installiert - kein Honeypot-Profil"));
-                continue;
-            }
-
-            if (!app.PlaceWhenInstalled && installed)
-            {
-                placements.Add(new DecoyPlacement(app.Name, Created: false, Audited: false,
-                    "App ist installiert - kein Koeder (kein Eingriff in echten Betrieb)"));
-                continue;
-            }
-
             foreach (DecoyFile file in app.Files)
             {
-                placements.Add(Place(file));
+                bool created;
+                try
+                {
+                    if (!FileOwnership.IsPlainPath(file.Path))
+                    {
+                        placements.Add(Skip(file, "Verknuepfung oder ungueltiger Pfad"));
+                        continue;
+                    }
+
+                    created = !File.Exists(file.Path);
+                    if (created)
+                    {
+                        byte[] payload = Generate(file);
+                        if (payload.Length == 0)
+                        {
+                            placements.Add(Skip(file, "Leerer Koeder"));
+                            continue;
+                        }
+
+                        Directory.CreateDirectory(Path.GetDirectoryName(file.Path)!);
+                        using var stream = new FileStream(file.Path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+                        stream.Write(payload);
+                        stream.Flush(flushToDisk: true);
+                        owned[file.Path] = FileOwnership.Identify(file.Path, stream.SafeFileHandle);
+                    }
+                    else if (!owned.TryGetValue(file.Path, out OwnedFile? owner) ||
+                             !TryVerify(file, owner, remove: false))
+                    {
+                        placements.Add(Skip(file, "Fremde, geaenderte oder gesperrte Datei"));
+                        continue;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    placements.Add(Skip(file, ex.Message));
+                    continue;
+                }
+
+                // Persist ownership before touching audit settings. Never auto-adopt
+                // a file left behind by a crash before this checkpoint.
+                if (created)
+                {
+                    store.Save(new DecoyManifest(2, false, owned.Values.ToArray()));
+                }
+
+                bool audited = ReadAuditManager.Enable(file.Path, AuditScope.File);
+                placements.Add(new DecoyPlacement(file.Path, created, audited,
+                    audited ? null : "Audit fehlgeschlagen", Managed: true));
             }
         }
 
+        store.Save(new DecoyManifest(2, placements.Any(p => p.Managed), owned.Values.ToArray()));
         return placements;
     }
 
-    public static void Remove(IReadOnlyList<DecoyApp> apps)
+    private static DecoyPlacement Skip(DecoyFile file, string note) =>
+        new(file.Path, Created: false, Audited: false, note, Managed: false);
+
+    public static IReadOnlyList<string> Remove(IReadOnlyList<DecoyApp> apps, DecoyStore store)
     {
-        foreach (DecoyFile file in apps.SelectMany(app => app.Files))
+        ArgumentNullException.ThrowIfNull(apps);
+        ArgumentNullException.ThrowIfNull(store);
+        DecoyManifest state = store.Read();
+        if (state.Files.Length == 0)
         {
-            try
+            return [];
+        }
+
+        // Disable watching before cleanup. Retain failed entries for a safe retry.
+        store.Save(state with { Armed = false });
+        var remaining = new List<OwnedFile>();
+        foreach (OwnedFile owner in state.Files)
+        {
+            DecoyFile? file = apps.SelectMany(app => app.Files).FirstOrDefault(f => f.Path == owner.Path);
+            if (file is null || !TryVerify(file, owner, remove: true))
             {
-                if (File.Exists(file.Path))
-                {
-                    ReadAuditManager.Disable(file.Path, AuditScope.File);
-                    File.Delete(file.Path);
-                }
-            }
-            catch (Exception)
-            {
-                // Best effort; a locked or missing decoy must not abort disarm.
+                remaining.Add(owner);
             }
         }
+
+        store.Save(new DecoyManifest(2, false, remaining.ToArray()));
+        return remaining.Select(owner => owner.Path).ToArray();
     }
 
-    private static DecoyPlacement Place(DecoyFile file)
+    internal static bool TryVerify(DecoyFile file, OwnedFile owner, bool remove)
     {
         try
         {
-            bool existed = File.Exists(file.Path);
-            if (!existed)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(file.Path)!);
-                File.WriteAllBytes(file.Path, Generate(file));
-                File.SetAttributes(file.Path, FileAttributes.Normal);
-            }
-
-            // Re-enable the audit every time so re-arming repairs a decoy whose SACL
-            // was dropped, and so an already-present decoy stays registered.
-            bool audited = ReadAuditManager.Enable(file.Path, AuditScope.File);
-            string? note = existed ? "existiert bereits" : null;
-            if (!audited)
-            {
-                note = "Audit fehlgeschlagen";
-            }
-
-            return new DecoyPlacement(file.Path, Created: !existed, audited, note);
+            return FileOwnership.Verify(file, owner, remove);
         }
-        catch (Exception exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new DecoyPlacement(file.Path, Created: false, Audited: false, exception.Message);
+            return false;
         }
     }
 
-    private static byte[] Generate(DecoyFile file) => file.Kind switch
+    internal static byte[] Generate(DecoyFile file) => file.Kind switch
     {
         DecoyKind.Sqlite => DecoyContent.SqliteDatabase(),
         DecoyKind.ChromiumLoginData => DecoyContent.ChromiumLoginData(),
@@ -94,7 +125,4 @@ public static class DecoyInstaller
         DecoyKind.Text => DecoyContent.Text(file.Text ?? string.Empty, minimumSize: 1024),
         _ => [],
     };
-
-    private static bool IsInstalled(DecoyApp app) =>
-        app.InstallMarkers.Any(marker => Directory.Exists(marker) || File.Exists(marker));
 }

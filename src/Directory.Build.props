@@ -11,7 +11,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>BMS Digital Solutions</Company>
     <Product>BMS Wache</Product>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Copyright>Copyright (c) Salih Batanovic</Copyright>
   </PropertyGroup>
 

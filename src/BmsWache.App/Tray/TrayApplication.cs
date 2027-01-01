@@ -108,7 +108,7 @@ public sealed class TrayApplication : ApplicationContext
             },
         });
 
-        if (outcome.Immune || !(outcome.Suspended || outcome.Killed))
+        if (outcome.Immune || !(outcome.Suspended || outcome.Killed || outcome.Network?.Succeeded == true))
         {
             _log.Write(
                 $"{outcome.Process.Name} (PID {outcome.Process.ProcessId}) - {outcome.Note} "
@@ -123,10 +123,12 @@ public sealed class TrayApplication : ApplicationContext
             + $"Netzwerk gesperrt: {outcome.Network?.Succeeded ?? false}",
             "ALARM");
 
-        string body = $"{outcome.Process.Name} hat auf eine Koederdatei zugegriffen und wurde gestoppt, "
-            + "bevor Daten das Geraet verlassen konnten. Das Netzwerk dieses Programms ist gesperrt.";
+        string status = outcome.Killed ? "beendet" : outcome.Suspended ? "angehalten" : "nicht gestoppt";
+        string network = outcome.Network?.Succeeded == true ? "gesetzt" : "nicht bestaetigt";
+        string body = $"{outcome.Process.Name}: {status}. Ausgehende Firewallregel: {network}. "
+            + "Vorherige Datenuebertragung unbekannt.";
 
-        Notify("BMS Wache hat etwas blockiert", body, ToolTipIcon.Warning);
+        Notify("BMS Wache: Koederzugriff", body, ToolTipIcon.Warning);
         _icon.Text = $"BMS Wache - {_blockedCount} blockiert";
     }
 

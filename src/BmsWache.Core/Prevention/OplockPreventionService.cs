@@ -149,7 +149,7 @@ public sealed class OplockPreventionService : IDisposable
 
         bool killed = _options.AutoKill && _controller.Terminate(process.ProcessId);
 
-        Report(new PreventionOutcome(process, decoyPath, Immune: false, suspended, killed, network, "blockiert"));
+        Report(new PreventionOutcome(process, decoyPath, Immune: false, suspended, killed, network, "Koederzugriff, Ergebnis siehe Protokoll"));
     }
 
     private bool IsImmune(ProcessIdentity process)

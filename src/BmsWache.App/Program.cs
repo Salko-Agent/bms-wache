@@ -26,14 +26,34 @@ public static class Program
         // its output is visible.
         bool trayMode = command == "watch" && !args.Contains("--console", StringComparer.OrdinalIgnoreCase);
 
-        // Only one watcher may run at a time: two instances would hold duplicate
-        // oplocks and race to block the same process. Short-lived verbs (arm,
-        // inspect, ...) are unaffected.
-        if (command == "watch" && !AcquireSingleInstance(trayMode))
+        // File ownership must not change underneath a running watcher.
+        if ((command is "watch" or "arm" or "disarm" or "benchmark") && !AcquireSingleInstance(trayMode))
         {
-            return 0;
+            return 1;
         }
 
+        try
+        {
+            return Execute(args, command, trayMode);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            string message = "Koederstatus nicht sicher lesbar oder speicherbar: " + ex.Message;
+            if (trayMode)
+            {
+                System.Windows.Forms.MessageBox.Show(message, "BMS Wache");
+            }
+            else
+            {
+                Console.Error.WriteLine(message);
+            }
+
+            return 1;
+        }
+    }
+
+    private static int Execute(string[] args, string command, bool trayMode)
+    {
         if (trayMode)
         {
             return RunTray();
@@ -88,7 +108,7 @@ public static class Program
         _singleInstance.Dispose();
         _singleInstance = null;
 
-        const string message = "BMS Wache laeuft bereits. Es darf nur eine Instanz aktiv sein.";
+        const string message = "BMS Wache ist aktiv. Bitte zuerst die Wache im Infobereich beenden.";
         if (trayMode)
         {
             System.Windows.Forms.MessageBox.Show(message, "BMS Wache",
@@ -141,13 +161,14 @@ public static class Program
         int audited = 0;
         if (args.Contains("--with-fanout", StringComparer.OrdinalIgnoreCase))
         {
+            Console.WriteLine("Hinweis: Audits echter Speicher bleiben nach disarm aktiv.");
             audited = AuditRealStores();
         }
 
         Console.WriteLine();
-        Console.WriteLine($"{placed} Koeder gelegt"
+        Console.WriteLine($"{placed} verifizierte Koeder"
             + (audited > 0 ? $", {audited} echte Speicher fuer Faecher-Log ueberwacht." : "."));
-        Console.WriteLine("Reaktion erfolgt nur auf Koeder-Treffer - fehlalarmfrei und ohne Dauerlast.");
+        Console.WriteLine("Reaktion nur auf verifizierte Koeder. Fehlalarme sind moeglich.");
         return placed > 0 ? 0 : 1;
     }
 
@@ -175,47 +196,27 @@ public static class Program
 
     private static int PlaceDecoys()
     {
-        Console.WriteLine();
-        Console.WriteLine("Koeder (nicht installierte Apps + unregistrierte Honeypot-Profile - kein Eingriff in echten Betrieb):");
-
-        IReadOnlyList<DecoyApp> apps = DecoyPlan.Build();
-        IReadOnlyList<DecoyPlacement> placements = DecoyInstaller.Install(apps);
-
-        var placed = new List<string>();
+        IReadOnlyList<DecoyPlacement> placements = DecoyInstaller.Install(DecoyPlan.Build(), Store());
         foreach (DecoyPlacement placement in placements)
         {
-            bool isDecoyFile = System.IO.File.Exists(placement.Path);
-            if (isDecoyFile)
-            {
-                placed.Add(placement.Path);
-                string state = placement.Created ? "gelegt        " : "vorhanden     ";
-                Console.WriteLine($"  {state} {Shorten(placement.Path)}");
-                if (!placement.Audited)
-                {
-                    Console.WriteLine($"      WARnung: Audit nicht aktiv ({placement.Note})");
-                }
-            }
-            else if (placement.Note?.Contains("installiert", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                Console.WriteLine($"  uebersprungen  {placement.Path} ({placement.Note})");
-            }
+            string state = !placement.Managed ? "uebersprungen" : placement.Created ? "gelegt" : "verifiziert";
+            Console.WriteLine($"  {state,-15} {Shorten(placement.Path)} {placement.Note}");
         }
 
-        Store().Save(placed);
-        return placed.Count;
+        return placements.Count(placement => placement.Managed);
     }
 
     private static int Disarm()
     {
-        foreach (StoreTarget target in StoreCatalog.Discover())
+        IReadOnlyList<string> remaining = DecoyInstaller.Remove(DecoyPlan.Build(), Store());
+        Console.WriteLine("Wache deaktiviert. Alte Dateien aus v0.1.0, Firewallregeln und separat "
+            + "aktivierte Audits auf echten Speichern bleiben unveraendert.");
+        foreach (string path in remaining)
         {
-            ReadAuditManager.Disable(target.Path, target.Scope);
+            Console.Error.WriteLine($"  Nicht entfernt (fehlend, gesperrt oder nicht verifiziert): {Shorten(path)}");
         }
 
-        DecoyInstaller.Remove(DecoyPlan.Build());
-        Store().Clear();
-        Console.WriteLine("Ueberwachung und Koeder entfernt.");
-        return 0;
+        return remaining.Count == 0 ? 0 : 1;
     }
 
     private static async Task<int> WatchAsync(string[] args, CancellationToken cancellationToken)
@@ -399,7 +400,8 @@ public static class Program
         return 1;
     }
 
-    private static DecoyStore Store() => new(Path.Combine(StateDirectory(), "koeder.json"));
+    private static DecoyStore Store() => new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BMSWache", "owned-v2.json"));
 
     public static string StateDirectory() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BMSWache");
