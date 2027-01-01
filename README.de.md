@@ -1,5 +1,8 @@
 # BMS Wache
 
+> [!CAUTION]
+> **Bitte v0.1.0 und insbesondere `disarm` nicht ausführen. Der Befehl kann echte Anwendungsdaten löschen.** Eine laufende Wache über das Symbol neben der Uhr beenden und die Dateien vorerst unverändert lassen. Eine Korrektur ist in Arbeit.
+
 > 🇬🇧 [English version](README.md)
 
 Ein Wächter gegen Infostealer. Er angelt mit Ködern nach Programmen, die es auf deine
@@ -69,11 +72,8 @@ siehe unten). In PowerShell **als Administrator**, im Ordner mit der EXE:
 ```powershell
 .\BmsWache.exe arm      # Köder legen
 .\BmsWache.exe watch    # Wache läuft im Hintergrund, Symbol unten rechts bei der Uhr
-.\BmsWache.exe disarm   # Köder wieder entfernen
 ```
 
-`disarm` entfernt die Köder, aber keine Firewallregeln — die zeigt dir `blocks`, aufheben
-kannst du sie mit `unblock <Pfad>`.
 
 **Selbst bauen** (empfohlen, dann weißt du, was läuft): das
 [.NET 8 SDK](https://dotnet.microsoft.com/download), dann im Ordner `src`:

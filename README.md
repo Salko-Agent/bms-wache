@@ -1,5 +1,8 @@
 # BMS Wache
 
+> [!CAUTION]
+> **Do not run v0.1.0 or its `disarm` command. It may delete existing application data.** If the watcher is running, exit via the tray icon. Leave files in place. A fix is in progress.
+
 > *"Wache" is German for "guard".* &middot; 🇩🇪 [Deutsche Version](README.de.md)
 
 A guard against infostealers for Windows. It fishes for them with bait — programs
@@ -67,11 +70,8 @@ below). In PowerShell **as administrator**, in the folder with the EXE:
 ```powershell
 .\BmsWache.exe arm      # place the bait
 .\BmsWache.exe watch    # the guard runs in the background, icon near the clock
-.\BmsWache.exe disarm   # remove the bait
 ```
 
-`disarm` removes the bait but not the firewall rules — list them with `blocks`, remove
-one with `unblock <path>`.
 
 **Build it yourself** (recommended — then you know what's running): the
 [.NET 8 SDK](https://dotnet.microsoft.com/download), then in the `src` folder:
