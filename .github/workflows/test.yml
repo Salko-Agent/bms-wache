@@ -2,9 +2,9 @@ name: Windows tests
 on:
   push:
     branches: ['main', 'fix/**']
-    paths: ['src/**', '.github/workflows/test.yml']
+    paths: ['src/**', 'poc/**', '.github/workflows/test.yml']
   pull_request:
-    paths: ['src/**', '.github/workflows/test.yml']
+    paths: ['src/**', 'poc/**', '.github/workflows/test.yml']
 permissions:
   contents: read
 jobs:
@@ -49,3 +49,25 @@ jobs:
           }
           Invoke-WacheCheck disarm
           Write-Host "Existing fixture preserved, $($state.Files.Count) managed files cleaned up."
+      - name: Build diagnostic tools and verify marker collisions leave files intact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build poc/OplockProbe/OplockProbe.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'OplockProbe build failed' }
+          dotnet build poc/DecoyReader/DecoyReader.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'DecoyReader build failed' }
+          $reader = (Resolve-Path 'poc/DecoyReader/bin/Release/net8.0/DecoyReader.exe').Path
+          $folder = [IO.Directory]::CreateTempSubdirectory('MarkerTest-').FullName
+          $sample = Join-Path $folder 'sample.txt'
+          $marker = Join-Path $folder 'marker.txt'
+          New-Item -Path $sample -ItemType File -Value 'fixture' | Out-Null
+          & $reader $sample $marker
+          if ($LASTEXITCODE -ne 0) { throw 'Expected a new marker' }
+          $saved = [IO.File]::ReadAllText($marker)
+          & $reader $sample $marker
+          if ($LASTEXITCODE -ne 2 -or !$saved -or [IO.File]::ReadAllText($marker) -cne $saved) { throw 'Marker overwritten' }
+          & $reader $sample $sample
+          if ($LASTEXITCODE -ne 2 -or [IO.File]::ReadAllText($sample) -cne 'fixture') { throw 'Source overwritten' }
+          Write-Host 'Existing marker and source preserved.'
+          exit 0

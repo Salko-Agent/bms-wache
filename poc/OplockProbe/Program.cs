@@ -29,14 +29,25 @@ const ushort OPLOCK_VERSION = 1;
 const uint OPLOCK_LEVEL_CACHE_READ = 0x1, OPLOCK_LEVEL_CACHE_WRITE = 0x4, OPLOCK_LEVEL_CACHE_HANDLE = 0x2;
 const uint REQUEST_OPLOCK_INPUT_FLAG_REQUEST = 0x1;
 
-string path = Path.Combine(Path.GetTempPath(), $"oplock_probe_{Environment.ProcessId}.bin");
-File.WriteAllBytes(path, new byte[64 * 1024]);
+// Keep the sample with its report. Never replace or delete a path in a shared temp folder.
+string runDirectory = Directory.CreateTempSubdirectory("BmsOplockProbe-").FullName;
+Console.WriteLine($"Messdatei und Bericht: {runDirectory}");
+string path = Path.Combine(runDirectory, $"oplock_probe_{Guid.NewGuid():N}.bin");
+using (var sample = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+{
+    sample.Write(new byte[64 * 1024]);
+}
 string probeName = Path.GetFileName(path);
 var clock = Stopwatch.StartNew();
 
 var report = new System.Text.StringBuilder();
 void Line(string s = "") { Console.WriteLine(s); report.AppendLine(s); }
-string reportPath = Path.Combine(Path.GetTempPath(), "oplock_probe_result.txt");
+string reportPath = Path.Combine(runDirectory, "oplock_probe_result.txt");
+void SaveReport()
+{
+    using var output = new StreamWriter(new FileStream(reportPath, FileMode.CreateNew, FileAccess.Write, FileShare.None));
+    output.Write(report.ToString());
+}
 
 var etwHits = new List<(long AtMs, int Pid, string File)>();
 TraceEventSession? session = null;
@@ -121,7 +132,7 @@ if (holderError.Length > 0)
 {
     Line(holderError);
     session?.Dispose();
-    File.WriteAllText(reportPath, report.ToString());
+    SaveReport();
     return;
 }
 
@@ -177,8 +188,7 @@ lock (etwHits)
             : "ERGEBNIS: Oplock hielt NICHT synchron.");
 }
 
-File.WriteAllText(reportPath, report.ToString());
-File.Delete(path);
+SaveReport();
 
 readonly struct SafeFileHandleRaw
 {

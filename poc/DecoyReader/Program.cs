@@ -14,7 +14,8 @@ string path = args[0];
 string marker = args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "decoyreader_marker.txt");
 if (File.Exists(marker))
 {
-    File.Delete(marker);
+    Console.Error.WriteLine("Marker existiert bereits. Bitte einen neuen Pfad verwenden.");
+    return 2;
 }
 
 var clock = Stopwatch.StartNew();
@@ -25,12 +26,15 @@ try
     int read = stream.Read(buffer, 0, buffer.Length);
     long openedMs = clock.ElapsedMilliseconds;
 
-    File.WriteAllText(marker, $"gelesen: {read} Byte, nach {openedMs} ms");
+    using (var output = new StreamWriter(new FileStream(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None)))
+    {
+        output.Write($"gelesen: {read} Byte, nach {openedMs} ms");
+    }
     Console.WriteLine($"Koeder gelesen: {read} Byte nach {openedMs} ms - NICHT geblockt.");
     return 0;
 }
 catch (Exception exception)
 {
-    Console.WriteLine($"Zugriff fehlgeschlagen nach {clock.ElapsedMilliseconds} ms: {exception.Message}");
+    Console.WriteLine($"Lesen oder Anlegen des Markers fehlgeschlagen nach {clock.ElapsedMilliseconds} ms: {exception.Message}");
     return 1;
 }
