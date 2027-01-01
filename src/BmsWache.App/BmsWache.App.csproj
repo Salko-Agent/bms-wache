@@ -1,14 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- WinExe: no console window for the tray daemon. CLI verbs attach to the
-         calling console at runtime so their output stays visible. -->
     <OutputType>WinExe</OutputType>
     <RootNamespace>BmsWache.App</RootNamespace>
     <AssemblyName>BmsWache</AssemblyName>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
-    <!-- Required by the LibraryImport source generator (SYSLIB1062). -->
+    <!-- LibraryImport generates unsafe code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

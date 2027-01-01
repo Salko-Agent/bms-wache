@@ -1,8 +1,6 @@
 using System.Diagnostics;
 
-// Stand-in for a credential thief: open a decoy exactly as a file-copy stealer
-// would (FileShare.Read), read it, and record how far it got. If the guard works,
-// this process is suspended inside the open and never writes its success marker.
+// Write the marker only after the read succeeds.
 
 if (args.Length < 1)
 {

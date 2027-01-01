@@ -9,9 +9,6 @@ public sealed class DecoyPlanTests
     [Fact]
     public void ChromeAndEdgeDecoysOnlyLiveInTheUnregisteredHoneypotProfile()
     {
-        // A decoy inside an installed browser is allowed only as the high-index
-        // honeypot profile, which is never written to Local State and so can never
-        // collide with a profile the browser itself creates.
         foreach (DecoyFile file in AllFiles())
         {
             bool inChromeOrEdge =
@@ -58,8 +55,6 @@ public sealed class DecoyPlanTests
     [Fact]
     public void NoGeneratedContentContainsAGiveawayWord()
     {
-        // A stealer that inspects content must not be able to spot the bait by a
-        // word like "decoy" or the tool's name.
         string[] forbidden = ["decoy", "koeder", "köder", "bms wache", "honeypot", "canary", "fake"];
 
         foreach (string text in TextContents())

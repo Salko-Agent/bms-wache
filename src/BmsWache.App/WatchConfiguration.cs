@@ -2,10 +2,7 @@ namespace BmsWache.App;
 
 public static class WatchConfiguration
 {
-    /// <summary>
-    /// In tray mode, the watcher logs decoy access by a listed process and
-    /// leaves it running if its signature is valid.
-    /// </summary>
+    // Tray mode skips intervention for these apps when the signature is valid.
     public static IReadOnlySet<string> DefaultAllowedProcesses { get; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -15,12 +12,7 @@ public static class WatchConfiguration
             "MsMpEng", "backgroundTaskHost", "OneDrive", "explorer", "claude",
         };
 
-    /// <summary>
-    /// Processes that must never be frozen, blocked or killed — not even on a
-    /// decoy hit. Killing an anti-cheat mid-game can mean a ban; killing an
-    /// anti-virus mid-scan opens the door it was guarding. These are matched only
-    /// when validly signed, so the name alone grants no immunity.
-    /// </summary>
+    // Keep critical Windows and security processes running.
     public static IReadOnlySet<string> DefaultProtectedProcesses { get; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -31,15 +23,15 @@ public static class WatchConfiguration
             "anticheatexpert", "ACE-BASE", "ACE-Tray",    // ACE (Tencent)
             "GameGuard", "npggNT",                        // nProtect GameGuard
             "FACEIT", "faceitservice",
-            // Anti-virus / security
+            // Antivirus
             "MsMpEng", "NisSrv", "MpDefenderCoreService", "SecurityHealthService",
             "avguard", "avgnt", "avshadow", "avscan", "sched",
             "Avira.Spotlight.Service.Worker", "Avira.Spotlight.Service",
             "Avira.Systray", "Avira.ServiceHost", "Avira.OptimizerHost",
-            // Core system — killing these bluescreens or logs the user out
+            // Windows
             "System", "Registry", "smss", "csrss", "wininit", "winlogon",
             "services", "lsass", "svchost", "fontdrvhost", "dwm",
-            // Self
+            // BMS Wache
             "BmsWache",
         };
 }

@@ -1,8 +1,5 @@
 # BMS Wache
 
-> [!CAUTION]
-> **v0.1.0 was withdrawn. Never run its `disarm` command.** It may delete real application data. Exit the old watcher from the tray and remove the old executable. The legacy `koeder.json` list does not prove ownership. Do not bulk-delete the files listed there.
-
 🇩🇪 [Deutsche Version](README.de.md) · [Releases](https://github.com/Salko-Agent/bms-wache/releases)
 
 BMS Wache is an additional layer of protection against infostealers on Windows. It monitors files containing fake credentials. When a program opens one of these decoys, the watcher can suspend it, request an outbound firewall block and terminate it automatically.

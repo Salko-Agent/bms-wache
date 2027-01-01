@@ -6,8 +6,7 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Reading the Security log requires SeSecurityPrivilege, and suspending
-             a foreign process requires PROCESS_SUSPEND_RESUME. -->
+        <!-- Reading the Security log requires elevation. -->
         <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>
     </security>

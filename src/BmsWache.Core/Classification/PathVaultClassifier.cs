@@ -61,20 +61,12 @@ public sealed class PathVaultClassifier : IVaultClassifier
     private readonly FrozenSet<string> _decoyPaths;
     private readonly string[] _decoySuffixes;
 
-    /// <param name="decoyPaths">
-    /// Absolute paths of the installed decoys. Decoys deliberately sit inside real
-    /// credential-store locations — that is the only place a thief looks — so they
-    /// cannot be told apart by path shape and must be matched by identity.
-    /// </param>
     public PathVaultClassifier(IEnumerable<string>? decoyPaths = null)
     {
         string[] paths = decoyPaths?.ToArray() ?? [];
         _decoyPaths = paths.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-        // Windows redirects file access for packaged applications into
-        // ...\Packages\<package>\LocalCache\Local\..., so the audit record can
-        // report a different absolute path for the very same file. Matching the
-        // application-specific tail keeps the decoy recognisable in that case.
+        // Packaged apps can redirect the same file under LocalCache.
         _decoySuffixes = paths
             .Select(ApplicationTail)
             .Where(tail => tail.Length > 0)
@@ -123,11 +115,6 @@ public sealed class PathVaultClassifier : IVaultClassifier
         return false;
     }
 
-    /// <summary>
-    /// The portion of the path below the user's AppData root, e.g.
-    /// "BraveSoftware\Brave-Browser\User Data\Default\Login Data". That part is
-    /// identical whether the access was redirected or not.
-    /// </summary>
     private static string ApplicationTail(string path)
     {
         foreach (string root in (string[])[@"\AppData\Local\", @"\AppData\Roaming\", @"\LocalCache\Local\", @"\LocalCache\Roaming\"])

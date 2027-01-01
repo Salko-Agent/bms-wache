@@ -17,9 +17,6 @@ public sealed class PathVaultClassifierTests
     [Fact]
     public void DecoyWinsOverThePathRuleForTheSameLocation()
     {
-        // Decoys sit inside real credential-store locations, because that is the
-        // only place a thief looks. Without the decoy list the very same path is
-        // indistinguishable from a genuine Brave profile.
         Assert.Equal(VaultKind.Brave, _plain.ClassifyPath(BraveDecoy));
         Assert.Equal(VaultKind.Decoy, _armed.ClassifyPath(BraveDecoy));
     }
@@ -27,9 +24,6 @@ public sealed class PathVaultClassifierTests
     [Fact]
     public void DecoySurvivesPackageRedirection()
     {
-        // Windows reports a redirected path for packaged applications, so the
-        // absolute path from the audit record can differ from the one the decoy
-        // was created under.
         const string Redirected =
             @"C:\Users\x\AppData\Local\Packages\Some.App_abc\LocalCache\Local\BraveSoftware\Brave-Browser\User Data\Default\Login Data";
 

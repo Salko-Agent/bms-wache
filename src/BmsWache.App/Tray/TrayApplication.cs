@@ -8,14 +8,6 @@ using BmsWache.Core.Processes;
 
 namespace BmsWache.App.Tray;
 
-/// <summary>
-/// Runs the watcher as a silent tray application: an icon in the notification
-/// area, Windows balloon notifications on a block, and no window of its own.
-/// Protection is synchronous — an oplock holds a thief inside its read of a decoy
-/// until the process is suspended and cut off the network, so the data never
-/// leaves. A legitimate, signed program that brushes a decoy is logged and left
-/// alone.
-/// </summary>
 public sealed class TrayApplication : ApplicationContext
 {
     private readonly NotifyIcon _icon;
@@ -140,7 +132,7 @@ public sealed class TrayApplication : ApplicationContext
         }
         catch (Exception)
         {
-            // A failed notification must never take the watcher down.
+            // A missed notification shouldn't stop the watcher.
         }
     }
 

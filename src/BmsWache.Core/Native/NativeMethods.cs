@@ -76,9 +76,6 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial IntPtr GetProcAddress(IntPtr module, string procName);
 
-    // Undocumented but stable since NT 3.1 and the only way to suspend a whole
-    // process from user mode. Terminating instead would destroy the evidence the
-    // user is about to be asked about.
     [LibraryImport("ntdll.dll")]
     internal static partial uint NtSuspendProcess(IntPtr process);
 
@@ -141,9 +138,6 @@ internal static partial class NativeMethods
         internal IntPtr PolicyCallbackPtr;
     }
 
-    // The managed X509 APIs only see embedded signatures. Windows system binaries
-    // are usually signed through a security catalog instead, so verifying them
-    // that way reports them as unsigned. WinVerifyTrust covers both.
     [LibraryImport("wintrust.dll", EntryPoint = "WinVerifyTrust", SetLastError = true)]
     internal static partial int WinVerifyTrust(IntPtr window, ref Guid actionId, ref WintrustData data);
 }

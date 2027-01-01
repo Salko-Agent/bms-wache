@@ -3,10 +3,6 @@ using BmsWache.Core.Scoring;
 
 namespace BmsWache.App;
 
-/// <summary>
-/// Turns scoring results into German prose. Kept out of the core so the scoring
-/// logic stays language-neutral.
-/// </summary>
 public static class ReasonText
 {
     public static string Describe(ThreatReason reason) => reason.Code switch

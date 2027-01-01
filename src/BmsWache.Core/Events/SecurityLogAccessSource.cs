@@ -4,17 +4,11 @@ using System.Threading.Channels;
 
 namespace BmsWache.Core.Events;
 
-/// <summary>
-/// Streams Windows object-access audit records (event 4663) from the Security log.
-/// Requires the "Object Access / File System" audit subcategory to be enabled and
-/// the caller to hold SeSecurityPrivilege.
-/// </summary>
 public sealed class SecurityLogAccessSource : IFileAccessSource, IDisposable
 {
     private const int ObjectAccessEventId = 4663;
 
-    // Field order of the 4663 EventData block. Reading by index avoids
-    // materialising the record as XML, which dominates per-event cost.
+    // Field indices for Windows event 4663.
     private const int SubjectUserNameIndex = 1;
     private const int SubjectDomainNameIndex = 2;
     private const int ObjectNameIndex = 6;
@@ -109,11 +103,7 @@ public sealed class SecurityLogAccessSource : IFileAccessSource, IDisposable
         return true;
     }
 
-    /// <summary>
-    /// The rendered message and the XML both show the process id as hex ("0x1eb0"),
-    /// but EventRecord.Properties hands it over already decoded as an integer. The
-    /// declared type varies by field, so both shapes are accepted.
-    /// </summary>
+    // Windows may return the PID as an integer even when the log shows hex.
     internal static int ToProcessId(object? value) => value switch
     {
         null => 0,

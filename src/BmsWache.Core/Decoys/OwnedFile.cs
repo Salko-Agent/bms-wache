@@ -12,7 +12,7 @@ internal static partial class FileOwnership
     private const uint OpenReparsePoint = 0x00200000;
     private const int FileDispositionInfo = 4;
 
-    // BY_HANDLE_FILE_INFORMATION consists of 13 DWORDs (FILETIME has two).
+    // Each FILETIME occupies two DWORDs.
     [StructLayout(LayoutKind.Sequential)]
     private struct FileInfoByHandle
     {
@@ -45,7 +45,7 @@ internal static partial class FileOwnership
             return false;
         }
 
-        // Test even dangling links. Missing components may be created by arm.
+        // Check the parent directories for links too.
         for (string? item = path; item is not null; item = System.IO.Path.GetDirectoryName(item))
         {
             try
@@ -85,9 +85,7 @@ internal static partial class FileOwnership
         return new OwnedFile(path, info.Volume, index, created);
     }
 
-    // Only the compiled-in plan supplies a path. A manifest entry alone never
-    // authorizes deletion. Compare both identity and the complete generated
-    // payload under an exclusive handle, then dispose that same file by handle.
+    // Check and delete through one handle in case the path gets reused.
     internal static bool Verify(DecoyFile file, OwnedFile owner, bool remove)
     {
         if (file.Path != owner.Path || !IsPlainPath(file.Path))

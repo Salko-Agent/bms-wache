@@ -7,33 +7,17 @@ namespace BmsWache.Core.Prevention;
 
 public sealed record PreventionOptions
 {
-    /// <summary>Record the hit but never suspend, block or kill.</summary>
     public bool ObserveOnly { get; init; }
 
-    /// <summary>Terminate after suspending and blocking the network.</summary>
     public bool AutoKill { get; init; } = true;
 
-    /// <summary>
-    /// How long to wait for the opener's id while the oplock holds it. ETW delivers
-    /// a real open in well under this; the cap only bounds how long a rare opener
-    /// the resolver cannot name (e.g. a scanner using kernel I/O) is held before it
-    /// is let go untouched. No id is ever acted on without being resolved first.
-    /// </summary>
+    // Limit how long the opener waits for ETW.
     public TimeSpan ResolveTimeout { get; init; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>
-    /// Processes that must never be touched, matched only when validly signed:
-    /// anti-cheat, anti-virus, core system processes, the watcher itself.
-    /// </summary>
     public IReadOnlySet<string> ProtectedProcesses { get; init; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Processes that legitimately live next to credential stores — browsers, the
-    /// search indexer, OneDrive, Explorer. If one is validly signed and brushes a
-    /// decoy, it is logged and let go rather than killed. A thief's unsigned binary
-    /// borrowing such a name gains nothing, because the signature must check out.
-    /// </summary>
+    // These exceptions require a valid signature.
     public IReadOnlySet<string> AllowedProcesses { get; init; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 }
@@ -47,12 +31,6 @@ public sealed record PreventionOutcome(
     BlockResult? Network,
     string Note);
 
-/// <summary>
-/// Turns a decoy's synchronous oplock trip into a block that lands before the read
-/// completes: resolve the opener, decide whether it may be touched, then suspend
-/// it, cut its network and terminate it — all while the oplock still holds it — and
-/// finally release the decoy so it is armed again.
-/// </summary>
 public sealed class OplockPreventionService : IDisposable
 {
     private readonly IDecoyTripSource _guard;
@@ -138,9 +116,6 @@ public sealed class OplockPreventionService : IDisposable
             }
         }
 
-        // Suspend first — it stops every thread at once, including the one blocked
-        // in the decoy's CreateFile, so no byte is read even after the oplock lets
-        // go. The firewall rule follows because it outlives the process.
         bool suspended = _controller.Freeze(process.ProcessId);
 
         BlockResult? network = process.ImagePath is { Length: > 0 } imagePath

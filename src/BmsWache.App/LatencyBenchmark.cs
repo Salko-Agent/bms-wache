@@ -5,15 +5,7 @@ using BmsWache.Core.Events;
 
 namespace BmsWache.App;
 
-/// <summary>
-/// Measures the delay between touching a file and the corresponding audit record
-/// arriving.
-///
-/// The access interval is varied deliberately. A previous PowerShell prototype
-/// reported a latency that matched its own polling interval exactly — it was
-/// measuring its own clock, not the log. Only a result that stays put across
-/// different intervals is a real measurement.
-/// </summary>
+// If the delay tracks the interval, we're measuring our own timer.
 public static class LatencyBenchmark
 {
     private static readonly int[] Intervals = [2000, 400, 50];

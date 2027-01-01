@@ -3,9 +3,6 @@ using BmsWache.Core.Events;
 
 namespace BmsWache.Core.Scoring;
 
-/// <summary>
-/// Sliding record of which credential stores a single process touched, and when.
-/// </summary>
 public sealed class ActivityWindow
 {
     private readonly TimeSpan _duration;

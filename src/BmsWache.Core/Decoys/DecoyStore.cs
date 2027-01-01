@@ -2,8 +2,7 @@ using System.Text.Json;
 
 namespace BmsWache.Core.Decoys;
 
-// Version 1 was a list of paths, including files the watcher did not create.
-// Keep it separate. Never import or clean up a legacy entry automatically.
+// The old path list included files we didn't create.
 internal sealed record DecoyManifest(int Version, bool Armed, OwnedFile[] Files);
 
 public sealed class DecoyStore

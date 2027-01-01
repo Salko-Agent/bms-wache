@@ -21,12 +21,9 @@ public static class Program
     {
         string command = args.Length > 0 ? args[0].ToLowerInvariant() : "watch";
 
-        // The default `watch` runs as a silent tray app with no console. Every
-        // other verb (and `watch --console`) attaches to the caller's console so
-        // its output is visible.
         bool trayMode = command == "watch" && !args.Contains("--console", StringComparer.OrdinalIgnoreCase);
 
-        // File ownership must not change underneath a running watcher.
+        // Keep the decoy list stable while the watcher is running.
         if ((command is "watch" or "arm" or "disarm" or "benchmark") && !AcquireSingleInstance(trayMode))
         {
             return 1;
@@ -155,9 +152,6 @@ public static class Program
     {
         int placed = PlaceDecoys();
 
-        // Fan-out monitoring over the real stores is opt-in. By default only the
-        // decoys are audited, so the watcher stays idle until one is touched —
-        // no per-access overhead during gaming or normal work, and no 4663 flood.
         int audited = 0;
         if (args.Contains("--with-fanout", StringComparer.OrdinalIgnoreCase))
         {

@@ -6,13 +6,6 @@ using Microsoft.Diagnostics.Tracing.Session;
 
 namespace BmsWache.Core.Audit;
 
-/// <summary>
-/// A real-time consumer of the Microsoft-Windows-Kernel-File provider. Every file
-/// open is delivered within tens of milliseconds, carrying the opening process's
-/// id — early enough to identify a thief while an oplock still holds it. Needs
-/// administrator rights; without them it reports <see cref="IsActive"/> false and
-/// resolves nothing rather than failing the watcher.
-/// </summary>
 public sealed class FileAccessEtwSource : IOpenerResolver
 {
     private const int MaxRecent = 2048;
@@ -41,8 +34,7 @@ public sealed class FileAccessEtwSource : IOpenerResolver
         }
         catch (Exception)
         {
-            // A kernel session can be refused (already running, policy); degrade to
-            // no resolver instead of taking the watcher down.
+            // Without an ETW session, ResolveOpener returns null.
             _session?.Dispose();
             _session = null;
         }
@@ -97,7 +89,7 @@ public sealed class FileAccessEtwSource : IOpenerResolver
         }
         catch (Exception)
         {
-            // The session was disposed; the pump ends with it.
+            // Closing the session can interrupt the event loop.
         }
     }
 
@@ -114,11 +106,7 @@ public sealed class FileAccessEtwSource : IOpenerResolver
         }
     }
 
-    /// <summary>
-    /// Reduces a path to a volume-independent, lower-case tail so a DOS path
-    /// ("C:\Users\...") and the NT form ETW sometimes reports
-    /// ("\Device\HarddiskVolume9\Users\...") compare equal.
-    /// </summary>
+    // Strip the volume prefix to match ETW paths with drive-letter paths.
     private static string Strip(string path)
     {
         string lower = path.Replace('/', '\\').ToLowerInvariant();

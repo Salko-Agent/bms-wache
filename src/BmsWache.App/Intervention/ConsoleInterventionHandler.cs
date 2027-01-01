@@ -2,10 +2,6 @@ using BmsWache.Core.Intervention;
 
 namespace BmsWache.App.Intervention;
 
-/// <summary>
-/// Used when no desktop session is available. Leaves the process frozen rather
-/// than guessing: an unattended release would defeat the purpose.
-/// </summary>
 public sealed class ConsoleInterventionHandler : IInterventionHandler
 {
     private readonly FindingLog _log;

@@ -4,10 +4,6 @@ using BmsWache.Core.Native;
 
 namespace BmsWache.Core.Processes;
 
-/// <summary>
-/// Verifies a binary's signature the way Windows itself does, covering both
-/// embedded signatures and security catalogs.
-/// </summary>
 public static class AuthenticodeVerifier
 {
     private const int TrustOk = 0;
@@ -85,7 +81,7 @@ public static class AuthenticodeVerifier
         }
         catch (Exception)
         {
-            // Catalog-signed files carry no embedded certificate to read a name from.
+            // Catalog-signed files may lack an embedded certificate.
             return null;
         }
     }

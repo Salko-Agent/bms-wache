@@ -58,8 +58,7 @@ public static class DecoyInstaller
                     continue;
                 }
 
-                // Persist ownership before touching audit settings. Never auto-adopt
-                // a file left behind by a crash before this checkpoint.
+                // Save each new file before changing its audit settings.
                 if (created)
                 {
                     store.Save(new DecoyManifest(2, false, owned.Values.ToArray()));
@@ -88,7 +87,7 @@ public static class DecoyInstaller
             return [];
         }
 
-        // Disable watching before cleanup. Retain failed entries for a safe retry.
+        // Keep failed entries so the user can retry cleanup.
         store.Save(state with { Armed = false });
         var remaining = new List<OwnedFile>();
         foreach (OwnedFile owner in state.Files)

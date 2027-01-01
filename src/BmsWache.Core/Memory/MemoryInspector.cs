@@ -4,17 +4,7 @@ using BmsWache.Core.Native;
 
 namespace BmsWache.Core.Memory;
 
-/// <summary>
-/// Looks for code that has no file behind it.
-///
-/// Legitimate code is mapped from an image on disk (MEM_IMAGE). Injected code is
-/// written into freshly committed memory and then made executable, leaving
-/// MEM_PRIVATE regions with an execute protection — the trace nearly every
-/// injection technique leaves regardless of how well it is otherwise disguised.
-///
-/// JIT compilers produce the same pattern legitimately, so the result is evidence
-/// only in combination with other signals, or when the process has no JIT at all.
-/// </summary>
+// JIT compilers also allocate executable private memory.
 public sealed class MemoryInspector : IMemoryInspector
 {
     private const int HeaderProbeBytes = 2;
@@ -197,7 +187,7 @@ public sealed class MemoryInspector : IMemoryInspector
         }
         catch (Exception)
         {
-            // Module list is unavailable for protected or cross-bitness processes.
+            // Windows may deny access to the module list.
         }
 
         return null;

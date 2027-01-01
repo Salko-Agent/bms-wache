@@ -4,15 +4,6 @@ using BmsWache.Core.Processes;
 
 namespace BmsWache.Core.Scoring;
 
-/// <summary>
-/// Scores a process by behaviour rather than identity.
-///
-/// The load-bearing signal is fan-out: every application reads its own data, so
-/// a process touching several foreign credential stores within one window has no
-/// legitimate reason to do so. Evasion techniques (AMSI patching, ETW blinding,
-/// direct syscalls) do not help against this, because opening the files is the
-/// objective and cannot be skipped.
-/// </summary>
 public sealed class ThreatScorer
 {
     private static readonly FrozenSet<string> NeverReadsCredentials = new[]

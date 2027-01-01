@@ -3,10 +3,7 @@ using BmsWache.Core.Intervention;
 
 namespace BmsWache.App.Intervention;
 
-/// <summary>
-/// Shows the decision dialog on a dedicated STA thread, because the watch loop
-/// runs on a thread pool thread where WPF cannot create windows.
-/// </summary>
+// WPF needs an STA thread for the dialog.
 public sealed class DialogInterventionHandler : IInterventionHandler
 {
     public Task<InterventionDecision> AskAsync(InterventionRequest request, CancellationToken cancellationToken)

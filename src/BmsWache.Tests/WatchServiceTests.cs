@@ -24,9 +24,6 @@ public sealed class WatchServiceTests
     [Fact]
     public async Task FanOutAcrossRealStoresNeverFreezes()
     {
-        // The lesson from the live run: anti-virus, anti-cheat and Electron apps
-        // all fan out across real stores. That must never trigger a measure — not
-        // a freeze, not a kill, not a block.
         var controller = new RecordingController();
         var network = new RecordingNetwork();
         var source = new ScriptedSource(
@@ -75,8 +72,6 @@ public sealed class WatchServiceTests
     [Fact]
     public async Task ProtectedProcessIsNeverKilledEvenOnDecoyHit()
     {
-        // An anti-cheat or anti-virus that happens to read a decoy during a scan
-        // must be logged, never killed.
         var controller = new RecordingController();
         var source = new ScriptedSource(
             Access(Start, DecoyPath, "EasyAntiCheat", @"C:\Program Files\EasyAntiCheat\EasyAntiCheat.exe"));

@@ -2,25 +2,13 @@ using System.Buffers.Binary;
 
 namespace BmsWache.Core.Decoys;
 
-/// <summary>
-/// Generates decoy file contents that survive the two checks a careful stealer
-/// makes before it commits: a size filter (skip tiny or empty files) and a header
-/// or format check. The files therefore carry a valid magic/header and a
-/// realistic size, and never contain a give-away word like "decoy". Full
-/// parseability is not required — the audit event fires when the file is opened,
-/// before any parsing.
-/// </summary>
 public static class DecoyContent
 {
-    // A fixed, non-functional token that matches the shape commodity stealers
-    // grep for (mfa.<base64>), without being anyone's real token.
     private const string FakeDiscordToken =
         "mfa.VGhpc0lzTm90QVJlYWxUb2tlbkl0SXNPbmx5SGVyZVRvVHJpcFRoZVdhdGNoZXJQbGVhc2VJZ25vcmU";
 
     private const int PageSize = 65536;
 
-    // Shape of a Chromium password_value: the "v10"/"v20" prefix that signals an
-    // AES-GCM blob, followed by bytes that only look encrypted.
     private static readonly (string Origin, string Username)[] FakeLogins =
     [
         ("https://accounts.google.com/", "sync.master@gmail.com"),
@@ -33,7 +21,6 @@ public static class DecoyContent
         ("https://www.binance.com/en/login", "trading.desk@gmail.com"),
     ];
 
-    /// <summary>A valid, empty SQLite database of a realistic size (one 64 KiB page).</summary>
     public static byte[] SqliteDatabase()
     {
         byte[] db = new byte[PageSize];
@@ -42,14 +29,6 @@ public static class DecoyContent
         return db;
     }
 
-    /// <summary>
-    /// A larger, convincing Chromium "Login Data" store (~512 KiB) — the fattest
-    /// credential file on the system, so a stealer that ranks targets by size opens
-    /// it first, while one that greps the raw bytes finds plausible origins,
-    /// usernames and v10-prefixed password blobs. An SQLite reader sees an empty
-    /// schema; either way the open has already raised the alarm. The blobs are
-    /// deterministic filler, not a real secret.
-    /// </summary>
     public static byte[] ChromiumLoginData()
     {
         const int Pages = 8;
@@ -79,7 +58,7 @@ public static class DecoyContent
 
     private static void WriteSqliteHeader(Span<byte> db, int pages)
     {
-        // File header (first 100 bytes). Multi-byte integers are big-endian.
+        // SQLite stores header fields in big-endian order.
         "SQLite format 3\0"u8.CopyTo(db);
         db[16] = 0x00; db[17] = 0x01;   // page size 65536 (special-cased as 1)
         db[18] = 0x01;                  // write version (legacy)
@@ -97,15 +76,12 @@ public static class DecoyContent
 
     public static byte[] DiscordLevelDb()
     {
-        // leveldb log files are binary with embedded strings; a stealer copies the
-        // folder and greps for the token. Embed the fake token in plausible noise.
         byte[] buffer = FillerBlock(12 * 1024, seed: 0x6C);
         byte[] token = System.Text.Encoding.ASCII.GetBytes(FakeDiscordToken);
         token.CopyTo(buffer, 2048);
         return buffer;
     }
 
-    /// <summary>Opaque binary blob of a plausible size, e.g. a wallet seed file.</summary>
     public static byte[] Blob(int size, byte seed) => FillerBlock(size, seed);
 
     public static byte[] Text(string content, int minimumSize)
@@ -116,8 +92,6 @@ public static class DecoyContent
             return body;
         }
 
-        // Pad with a trailing JSON/text-safe comment-like filler so the file
-        // reaches a realistic size without changing its leading structure.
         byte[] padded = new byte[minimumSize];
         body.CopyTo(padded, 0);
         for (int i = body.Length; i < padded.Length; i++)
@@ -128,10 +102,7 @@ public static class DecoyContent
         return padded;
     }
 
-    /// <summary>
-    /// Deterministic pseudo-random-looking bytes. Deterministic on purpose so the
-    /// decoys are byte-stable across re-arming and contain no real secrets.
-    /// </summary>
+    // Cleanup regenerates these bytes to check for changes.
     private static byte[] FillerBlock(int size, byte seed)
     {
         byte[] buffer = new byte[size];

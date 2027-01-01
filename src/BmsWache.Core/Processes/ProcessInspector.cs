@@ -20,7 +20,7 @@ public sealed class ProcessInspector : IProcessInspector
         }
         catch (ArgumentException)
         {
-            // Already gone; the audit record still carries the image path.
+            // The process may have exited since the audit event.
         }
         catch (InvalidOperationException)
         {
@@ -53,7 +53,7 @@ public sealed class ProcessInspector : IProcessInspector
             }
             catch (Exception)
             {
-                // Protected or cross-bitness process: fall through to the hint.
+                // Fall back to the image path from the audit event.
             }
         }
 

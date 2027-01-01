@@ -2,11 +2,6 @@ namespace BmsWache.Core.Audit;
 
 public sealed record StoreTarget(string Path, AuditScope Scope, string Label);
 
-/// <summary>
-/// Finds the real credential stores present on this machine, so the audit
-/// coverage is discovered rather than hand-maintained. Only existing paths are
-/// returned; everything else is where decoys go instead.
-/// </summary>
 public static class StoreCatalog
 {
     private static string Roaming => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -70,8 +65,7 @@ public static class StoreCatalog
             AddFile(targets, Path.Combine(profileDir, "Login Data"), $"{label} {profile} Passwoerter");
             AddFile(targets, Path.Combine(profileDir, "Web Data"), $"{label} {profile} Formulardaten");
 
-            // The Network folder holds Cookies; auditing the folder catches the
-            // cookie file even when it is recreated.
+            // Browsers can replace the cookie file, so audit its parent folder.
             AddDirectoryTree(targets, Path.Combine(profileDir, "Network"), $"{label} {profile} Cookies");
         }
     }

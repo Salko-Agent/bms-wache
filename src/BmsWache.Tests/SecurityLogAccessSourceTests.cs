@@ -5,10 +5,6 @@ namespace BmsWache.Tests;
 
 public sealed class SecurityLogAccessSourceTests
 {
-    // Regression: the audit record renders the process id as hex, but
-    // EventRecord.Properties returns it already decoded as a uint. Treating it
-    // as a string yielded zero, and the watch loop discards everything at or
-    // below PID 4 — so every event was silently dropped.
     [Theory]
     [InlineData((uint)7856, 7856)]
     [InlineData(7856, 7856)]

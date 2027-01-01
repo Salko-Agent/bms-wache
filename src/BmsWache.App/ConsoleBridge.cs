@@ -2,11 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace BmsWache.App;
 
-/// <summary>
-/// The app is a WinExe so the tray daemon shows no console window. The CLI verbs
-/// still need visible output, so they attach to the console of the process that
-/// launched them (the calling PowerShell or cmd).
-/// </summary>
+// Tray mode has no console. CLI commands reuse the caller's console.
 internal static partial class ConsoleBridge
 {
     private const int AttachParentProcess = -1;

@@ -11,42 +11,13 @@ public enum DecoyKind
 
 public sealed record DecoyFile(string Path, DecoyKind Kind, string? Text = null, int BlobSize = 0, byte BlobSeed = 0);
 
-/// <summary>
-/// A credential store that a stealer looks for, grouped with the markers that
-/// prove the real application is installed.
-///
-/// By default a decoy is placed only when no marker is present, so a decoy app
-/// never collides with a program the user actually runs. When
-/// <see cref="PlaceWhenInstalled"/> is true the rule inverts: the decoy is placed
-/// only when the application IS installed — used for honeypot profiles that live
-/// inside a real browser's profile set but are never registered, so the browser
-/// ignores them while a profile-enumerating stealer still reads them.
-/// </summary>
+// PlaceWhenInstalled reverses the install check for browser profiles.
 public sealed record DecoyApp(
     string Name,
     IReadOnlyList<string> InstallMarkers,
     IReadOnlyList<DecoyFile> Files,
     bool PlaceWhenInstalled = false);
 
-/// <summary>
-/// Most decoys live in applications that are NOT installed, with a full, plausible
-/// folder tree and realistically sized, correctly-headed files. That trips the
-/// common stealer, which checks a data folder's existence (the tree is there) and
-/// may filter by size or header (the files look real) before it opens — and the
-/// open is what raises the alarm.
-///
-/// To also catch a stealer that reads only installed applications, Chrome and Edge
-/// get a honeypot profile at a high, unused index (Profile 88). It is never written
-/// to the browser's Local State, so the browser neither shows nor touches it, while
-/// a stealer that enumerates the profile folders reads it like any other. Its Login
-/// Data is the largest on the system, so a size-ranking stealer opens it first.
-///
-/// Honest limit: a stealer that verifies the real binary installation per
-/// application (registry, Program Files, running process) and reads only what it
-/// confirms still bypasses the non-installed decoys; the installed-browser honeypot
-/// is what narrows that gap. Decoys catch commodity malware, not a targeted
-/// attacker.
-/// </summary>
 public static class DecoyPlan
 {
     private static string Roaming => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -109,11 +80,7 @@ public static class DecoyPlan
     private const string WinScpIni =
         "[Configuration\\Security]\nUseMasterPassword=0\n\n[Configuration\\Interface]\n";
 
-    /// <summary>
-    /// A honeypot profile inside an installed Chromium browser. Placed only when the
-    /// browser is present (its Local State exists) and never registered there, so the
-    /// real browser ignores it. A profile-enumerating stealer reads it regardless.
-    /// </summary>
+    // Leave the decoy profile out of the browser's Local State.
     private static DecoyApp BrowserHoneypot(string name, string userData)
     {
         string profile = Path.Combine(userData, "Profile 88");

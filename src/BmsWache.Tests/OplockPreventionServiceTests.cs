@@ -44,8 +44,6 @@ public sealed class OplockPreventionServiceTests
     [Fact]
     public void SignedAllowedProgramBrushingADecoyIsLoggedNotKilled()
     {
-        // The exact earlier incident: a signed, legitimate app read something and
-        // was torn apart. It must now be immune.
         var harness = new Harness();
         harness.Resolver.Pid = 200;
         harness.Inspector.Identity = Identity(200, "claude", SignatureState.Valid, @"C:\claude\claude.exe");

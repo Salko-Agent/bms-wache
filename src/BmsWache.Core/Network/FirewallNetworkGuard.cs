@@ -4,17 +4,7 @@ using System.Text;
 
 namespace BmsWache.Core.Network;
 
-/// <summary>
-/// Cuts a program off the network through Windows Firewall.
-///
-/// This is the second line of defence behind suspending the process: suspending
-/// stops the current run, the firewall rule also stops the next one. Freezing can
-/// fail — on a protected process, or when the thief restarts itself — and in that
-/// case the data still cannot leave.
-///
-/// The rule targets the executable, not the process, so it applies before the
-/// malware gets another chance to run.
-/// </summary>
+// Firewall rules apply to the executable path and survive a restart.
 public sealed class FirewallNetworkGuard : INetworkGuard
 {
     private const string RulePrefix = "BMS Wache Block";
@@ -26,8 +16,6 @@ public sealed class FirewallNetworkGuard : INetworkGuard
 
         string ruleName = RuleNameFor(imagePath);
 
-        // "dir=out" only. Inbound is already blocked by default, and blocking
-        // inbound here would mask that the outbound rule is what did the work.
         string arguments = $"advfirewall firewall add rule name=\"{ruleName}\" dir=out action=block "
             + $"program=\"{imagePath}\" enable=yes profile=any description=\"{Sanitise(reason)}\"";
 
@@ -58,10 +46,7 @@ public sealed class FirewallNetworkGuard : INetworkGuard
             .ToArray();
     }
 
-    /// <summary>
-    /// Rule names must be unique and stable per executable; the path itself can
-    /// exceed the name limit and contains characters netsh parses.
-    /// </summary>
+    // A full path can exceed the firewall rule name limit.
     private static string RuleNameFor(string imagePath)
     {
         byte[] digest = SHA256.HashData(Encoding.Unicode.GetBytes(imagePath.ToUpperInvariant()));

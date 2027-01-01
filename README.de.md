@@ -1,8 +1,5 @@
 # BMS Wache
 
-> [!CAUTION]
-> **v0.1.0 wurde zurückgezogen. Niemals das alte `disarm` ausführen.** Es kann echte Anwendungsdaten löschen. Beende eine laufende alte Version über das Symbol neben der Uhr. Entferne die alte EXE, nachdem du sie beendet hast. Die alte Liste `koeder.json` belegt nicht, welche Dateien der Wache gehören. Bitte lösche die darin genannten Dateien nicht pauschal.
-
 🇬🇧 [English version](README.md) · [Releases](https://github.com/Salko-Agent/bms-wache/releases)
 
 BMS Wache ist ein zusätzlicher Schutz gegen Infostealer unter Windows. Sie legt Dateien mit erfundenen Anmeldedaten aus und überwacht, wer sie öffnet. Bei einem Treffer kann sie ein Programm automatisch anhalten, seinen Netzwerkzugriff sperren und es beenden.

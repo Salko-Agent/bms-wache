@@ -3,21 +3,6 @@ using BmsWache.Core.Native;
 
 namespace BmsWache.Core.Decoys;
 
-/// <summary>
-/// Places a read+write+handle oplock (FSCTL_REQUEST_OPLOCK) on every decoy. Such
-/// an oplock breaks the instant another process opens the file for reading, and —
-/// unlike an audit event, which only arrives after the read has happened — it
-/// holds that opener inside its own CreateFile call until this guard lets go.
-///
-/// That hold is the whole point: it turns a post-hoc notification into a window in
-/// which the watcher can suspend the thief before a single byte is read. No kernel
-/// driver is involved; the oplock is a documented Win32 facility.
-///
-/// The guard keeps one read-only handle per decoy open with full sharing. Only
-/// files nothing legitimate ever opens are guarded (decoys in non-installed apps
-/// and unregistered honeypot profiles), so the open handle never interferes with
-/// normal work.
-/// </summary>
 public sealed class OplockGuard : IDecoyTripSource
 {
     private const uint FsctlRequestOplock = 0x00090240;
@@ -78,8 +63,7 @@ public sealed class OplockGuard : IDecoyTripSource
                 return;
             }
 
-            // Closing the handle releases the stalled opener; re-arming immediately
-            // restores the trap for the next attempt.
+            // Closing the handle lets the waiting process continue.
             CloseHandle(entry);
             TryArm(entry);
         }
@@ -113,10 +97,7 @@ public sealed class OplockGuard : IDecoyTripSource
             return;
         }
 
-        // Read-only, full sharing: a write-caching oplock still breaks on a foreign
-        // read without the holder owning write access, and holding no write access
-        // means a thief copying the decoy with FILE_SHARE_READ is trapped by the
-        // oplock rather than bounced with a sharing violation it could shrug off.
+        // Write access would conflict with readers using FileShare.Read.
         entry.Handle = NativeMethods.CreateFile(
             entry.Path,
             NativeMethods.GenericRead,

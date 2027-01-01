@@ -4,17 +4,7 @@ using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Session;
 using static Native;
 
-// Two measurements decide whether a driver-free, synchronous decoy guard is real:
-//
-//   1. Does a read+write+handle oplock STALL a foreign reader until the holder
-//      reacts? (Proven earlier: yes, the opener is held.)
-//   2. Does the Kernel-File ETW "Create" event carry the opener's PID and arrive
-//      WHILE the opener is still stalled? Without that the holder knows a read is
-//      happening but not whom to suspend, and the oplock is only a notification.
-//
-// The holder waits HoldMs after the break before releasing. If an ETW Create for
-// the probe file arrives between the break and the release, the PID is available
-// inside the stall window and the guard can suspend the opener before it reads.
+// Check whether ETW reports the opener's PID before we release the oplock.
 
 const int HoldMs = 3000;
 const uint FSCTL_REQUEST_OPLOCK = 0x00090240;
@@ -28,7 +18,6 @@ const ushort OPLOCK_VERSION = 1;
 const uint OPLOCK_LEVEL_CACHE_READ = 0x1, OPLOCK_LEVEL_CACHE_WRITE = 0x4, OPLOCK_LEVEL_CACHE_HANDLE = 0x2;
 const uint REQUEST_OPLOCK_INPUT_FLAG_REQUEST = 0x1;
 
-// Keep the sample with its report. Never replace or delete a path in a shared temp folder.
 string runDirectory = Directory.CreateTempSubdirectory("BmsOplockProbe-").FullName;
 Console.WriteLine($"Messdatei und Bericht: {runDirectory}");
 string path = Path.Combine(runDirectory, $"oplock_probe_{Guid.NewGuid():N}.bin");
@@ -67,7 +56,7 @@ if (TraceEventSession.IsElevated() == true)
         }
     };
     _ = Task.Run(() => session.Source.Process());
-    Thread.Sleep(800);   // the real-time session needs a moment to start delivering
+    Thread.Sleep(800);   // Wait for ETW to start.
 }
 else
 {
@@ -156,7 +145,7 @@ else
 }
 
 holder.Join(HoldMs + 2000);
-Thread.Sleep(1200);   // drain remaining ETW buffers
+Thread.Sleep(1200);   // Let ETW flush pending events.
 session?.Dispose();
 
 Line($"Halte-Dauer (simuliert):      {HoldMs} ms");
