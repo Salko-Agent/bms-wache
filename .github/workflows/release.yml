@@ -2,7 +2,6 @@ name: Release
 
 on:
   push:
-    branches: [main]
     tags:
       - 'v*'
   workflow_dispatch:
@@ -18,7 +17,6 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && github.event.before == '7817e56c05b660627129508301b4eebabb418630')
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -87,7 +85,7 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || 'v0.1.1' }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         shell: pwsh
         run: >
           gh release create $env:TAG
@@ -95,4 +93,4 @@ jobs:
           --repo ${{ github.repository }}
           --target ${{ github.sha }}
           --title "BMS Wache $env:TAG"
-          --notes "Windows x64, self-contained. Sicherheitsupdate: v0.1.0 nicht mehr verwenden, vor allem niemals das alte disarm ausführen. Alte Wache über das Tray beenden. v0.1.1 überprüft Dateikennung und Inhalt eigener Köder. Alte Dateien werden nicht übernommen oder gelöscht. Security update: exit v0.1.0 via its tray icon. Never run the old disarm. Legacy files are left untouched. Verify with gh attestation verify BmsWache.exe --repo Salko-Agent/bms-wache."
+          --notes "Self-contained Windows-Build (win-x64, .NET 8 eingebettet). Von GitHub Actions aus dem Quellcode dieses Tags gebaut - nicht lokal. Pruefen: 'gh attestation verify BmsWache.exe --repo ${{ github.repository }}' und die SHA-256 in SHA256SUMS.txt vergleichen."

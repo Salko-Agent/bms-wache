@@ -3,9 +3,8 @@ namespace BmsWache.App;
 public static class WatchConfiguration
 {
     /// <summary>
-    /// Processes that may read a foreign credential store without being logged as
-    /// fan-out. Only relevant when fan-out logging is enabled; it never affects
-    /// the decoy response.
+    /// In tray mode, the watcher logs decoy access by a listed process and
+    /// leaves it running if its signature is valid.
     /// </summary>
     public static IReadOnlySet<string> DefaultAllowedProcesses { get; } =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
