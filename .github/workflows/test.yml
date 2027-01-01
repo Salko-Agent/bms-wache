@@ -19,3 +19,33 @@ jobs:
         with:
           dotnet-version: '8.0.417'
       - run: dotnet test src/BmsWache.sln -c Release --logger "console;verbosity=normal"
+      - name: Publish for CLI smoke test
+        run: dotnet publish src/BmsWache.App/BmsWache.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+      - name: Check packaged CLI against a pre-existing fixture on the disposable Windows runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires disposable hosted runner' }
+          $exe = (Resolve-Path 'publish/BmsWache.exe').Path
+          $manifest = Join-Path $env:LOCALAPPDATA 'BMSWache/owned-v2.json'
+          $fixture = Join-Path $env:APPDATA 'FileZilla/sitemanager.xml'
+          if ((Test-Path $manifest) -or (Test-Path $fixture)) { throw 'Expected a fresh profile' }
+          [void][IO.Directory]::CreateDirectory((Split-Path $fixture))
+          $sentinel = [guid]::NewGuid().ToString()
+          New-Item -Path $fixture -ItemType File -Value $sentinel | Out-Null
+          function Invoke-WacheCheck([string] $verb) {
+            $process = Start-Process -FilePath $exe -ArgumentList $verb -PassThru -Wait
+            if ($process.ExitCode -ne 0) { throw "$verb returned $($process.ExitCode)" }
+            if ([IO.File]::ReadAllText($fixture) -cne $sentinel) { throw 'Existing file was changed' }
+          }
+          Invoke-WacheCheck disarm
+          Invoke-WacheCheck arm
+          $state = Get-Content -Raw $manifest | ConvertFrom-Json
+          if (!$state.Armed -or !$state.Files.Count -or ($state.Files.Path -contains $fixture)) { throw 'Invalid inventory' }
+          Invoke-WacheCheck arm
+          Invoke-WacheCheck disarm
+          foreach ($item in $state.Files) {
+            if (Test-Path -LiteralPath $item.Path) { throw 'Unchanged owned file left behind' }
+          }
+          Invoke-WacheCheck disarm
+          Write-Host "Existing fixture preserved, $($state.Files.Count) managed files cleaned up."
