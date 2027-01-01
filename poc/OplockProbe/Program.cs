@@ -19,7 +19,6 @@ using static Native;
 const int HoldMs = 3000;
 const uint FSCTL_REQUEST_OPLOCK = 0x00090240;
 const uint GENERIC_READ = 0x80000000;
-const uint GENERIC_WRITE = 0x40000000;
 const uint FILE_SHARE_READ = 0x1, FILE_SHARE_WRITE = 0x2, FILE_SHARE_DELETE = 0x4;
 const uint OPEN_EXISTING = 3;
 const uint FILE_FLAG_OVERLAPPED = 0x40000000;
