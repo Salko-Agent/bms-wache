@@ -2,12 +2,13 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release-Tag, z. B. v0.1.0'
+        description: 'Release-Tag, z. B. v0.1.1'
         required: true
 
 permissions:
@@ -17,7 +18,9 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && github.event.before == '7817e56c05b660627129508301b4eebabb418630')
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,6 +43,35 @@ jobs:
           -p:DebugType=none
           -o publish
 
+      - name: Check packaged CLI against a pre-existing fixture on the disposable Windows runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires disposable hosted runner' }
+          $exe = (Resolve-Path 'publish/BmsWache.exe').Path
+          $manifest = Join-Path $env:LOCALAPPDATA 'BMSWache/owned-v2.json'
+          $fixture = Join-Path $env:APPDATA 'FileZilla/sitemanager.xml'
+          if ((Test-Path $manifest) -or (Test-Path $fixture)) { throw 'Expected a fresh profile' }
+          [void][IO.Directory]::CreateDirectory((Split-Path $fixture))
+          $sentinel = [guid]::NewGuid().ToString()
+          New-Item -Path $fixture -ItemType File -Value $sentinel | Out-Null
+          function Invoke-WacheCheck([string] $verb) {
+            $process = Start-Process -FilePath $exe -ArgumentList $verb -PassThru -Wait
+            if ($process.ExitCode -ne 0) { throw "$verb returned $($process.ExitCode)" }
+            if ([IO.File]::ReadAllText($fixture) -cne $sentinel) { throw 'Existing file was changed' }
+          }
+          Invoke-WacheCheck disarm
+          Invoke-WacheCheck arm
+          $state = Get-Content -Raw $manifest | ConvertFrom-Json
+          if (!$state.Armed -or !$state.Files.Count -or ($state.Files.Path -contains $fixture)) { throw 'Invalid inventory' }
+          Invoke-WacheCheck arm
+          Invoke-WacheCheck disarm
+          foreach ($item in $state.Files) {
+            if (Test-Path -LiteralPath $item.Path) { throw 'Unchanged owned file left behind' }
+          }
+          Invoke-WacheCheck disarm
+          Write-Host "Existing fixture preserved, $($state.Files.Count) managed files cleaned up."
+
       - name: Checksum
         shell: pwsh
         run: |
@@ -55,11 +87,12 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || 'v0.1.1' }}
         shell: pwsh
         run: >
           gh release create $env:TAG
           publish/BmsWache.exe publish/SHA256SUMS.txt
           --repo ${{ github.repository }}
+          --target ${{ github.sha }}
           --title "BMS Wache $env:TAG"
-          --notes "Self-contained Windows-Build (win-x64, .NET 8 eingebettet). Von GitHub Actions aus dem Quellcode dieses Tags gebaut - nicht lokal. Pruefen: 'gh attestation verify BmsWache.exe --repo ${{ github.repository }}' und die SHA-256 in SHA256SUMS.txt vergleichen."
+          --notes "Windows x64, self-contained. Sicherheitsupdate: v0.1.0 nicht mehr verwenden, vor allem niemals das alte disarm ausführen. Alte Wache über das Tray beenden. v0.1.1 überprüft Dateikennung und Inhalt eigener Köder. Alte Dateien werden nicht übernommen oder gelöscht. Security update: exit v0.1.0 via its tray icon. Never run the old disarm. Legacy files are left untouched. Verify with gh attestation verify BmsWache.exe --repo Salko-Agent/bms-wache."
